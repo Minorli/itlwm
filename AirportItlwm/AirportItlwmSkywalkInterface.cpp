@@ -283,6 +283,10 @@ init(IOService *provider)
         return false;
     this->fHalService = instance->fHalService;
     this->scanSource = instance->scanSource;
+    this->hostAPModeRequested = false;
+    this->softAPParamsValid = false;
+    this->softAPParamsLen = 0;
+    this->hostAPHiddenRequested = false;
 #ifdef AIRPORT_WCL
     IOEthernetAddress address;
     if (instance->getHardwareAddress(&address) != kIOReturnSuccess)
@@ -1078,3 +1082,113 @@ IOReturn AirportItlwmSkywalkInterface::getHW_ADDR(apple80211_hw_mac_address *)
     return kIOReturnUnsupported;
 }
 #endif
+
+/* Host AP (SoftAP) P1: accept and log what airportd sends so we can
+ * observe the platform call sequence before wiring the firmware AP path. */
+static void
+hostapLogBytes(const char *tag, const void *data, size_t len)
+{
+    const uint8_t *p = (const uint8_t *)data;
+    char line[3 * 16 + 1];
+    size_t i;
+
+    if (len > 16)
+        len = 16;
+    for (i = 0; i < len; i++)
+        snprintf(line + 3 * i, sizeof(line) - 3 * i, "%02x ", p[i]);
+    line[len ? 3 * len - 1 : 0] = '\0';
+    XYLog("%s: %s\n", tag, line);
+}
+
+IOReturn AirportItlwmSkywalkInterface::
+setHOST_AP_MODE(apple80211_network_data *nd)
+{
+    if (nd == nullptr)
+        return kIOReturnBadArgument;
+    XYLog("%s: mode=%u auth_lower=%u auth_upper=%u chan=%u ssid_len=%u\n",
+          __FUNCTION__, nd->nd_mode, nd->nd_auth_lower, nd->nd_auth_upper,
+          nd->nd_channel.channel, nd->nd_ssid_len);
+    hostAPModeRequested = true;
+    return kIOReturnSuccess;
+}
+
+IOReturn AirportItlwmSkywalkInterface::
+setAP_MODE(apple80211_apmode_data *ad)
+{
+    if (ad == nullptr)
+        return kIOReturnBadArgument;
+    XYLog("%s: apmode=%u\n", __FUNCTION__, ad->apmode);
+    return kIOReturnSuccess;
+}
+
+IOReturn AirportItlwmSkywalkInterface::
+setSOFTAP_PARAMS(apple80211_softap_params *params)
+{
+    if (params == nullptr)
+        return kIOReturnBadArgument;
+    hostapLogBytes(__FUNCTION__, params, 16);
+    memset(softAPParamsRaw, 0, sizeof(softAPParamsRaw));
+    memcpy(softAPParamsRaw, params, 16);
+    softAPParamsLen = 16;
+    softAPParamsValid = true;
+    return kIOReturnSuccess;
+}
+
+IOReturn AirportItlwmSkywalkInterface::
+getSOFTAP_PARAMS(apple80211_softap_params *params)
+{
+    XYLog("%s: valid=%d len=%zu\n", __FUNCTION__, softAPParamsValid,
+          softAPParamsLen);
+    return kIOReturnUnsupported;
+}
+
+IOReturn AirportItlwmSkywalkInterface::
+getSOFTAP_STATS(apple80211_softap_stats *stats)
+{
+    XYLog("%s\n", __FUNCTION__);
+    return kIOReturnUnsupported;
+}
+
+IOReturn AirportItlwmSkywalkInterface::
+setHOST_AP_MODE_HIDDEN(apple80211_host_ap_mode_hidden_t *hidden)
+{
+    if (hidden == nullptr)
+        return kIOReturnBadArgument;
+    hostapLogBytes(__FUNCTION__, hidden, 16);
+    hostAPHiddenRequested = true;
+    return kIOReturnSuccess;
+}
+
+IOReturn AirportItlwmSkywalkInterface::
+getHOST_AP_MODE_HIDDEN(apple80211_host_ap_mode_hidden_t *hidden)
+{
+    XYLog("%s\n", __FUNCTION__);
+    return kIOReturnUnsupported;
+}
+
+IOReturn AirportItlwmSkywalkInterface::
+setSOFTAP_TRIGGER_CSA(apple80211_softap_csa_params *csa)
+{
+    if (csa == nullptr)
+        return kIOReturnBadArgument;
+    hostapLogBytes(__FUNCTION__, csa, 16);
+    return kIOReturnSuccess;
+}
+
+IOReturn AirportItlwmSkywalkInterface::
+setSOFTAP_WIFI_NETWORK_INFO_IE(apple80211_softap_wifi_network_info *info)
+{
+    if (info == nullptr)
+        return kIOReturnBadArgument;
+    hostapLogBytes(__FUNCTION__, info, 16);
+    return kIOReturnSuccess;
+}
+
+IOReturn AirportItlwmSkywalkInterface::
+setSOFTAP_EXTENDED_CAPABILITIES_IE(apple80211_softap_extended_capabilities_info *info)
+{
+    if (info == nullptr)
+        return kIOReturnBadArgument;
+    hostapLogBytes(__FUNCTION__, info, 16);
+    return kIOReturnSuccess;
+}

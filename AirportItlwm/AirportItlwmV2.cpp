@@ -1038,6 +1038,12 @@ getCARD_CAPABILITIES(OSObject *object,
 //    cd->capabilities[11] |= (2 | 4 | 8 | 0x10 | 0x20 | 0x40 | 0x80);
 
 #endif
+#ifdef AIRPORT_WCL
+    /* Host AP capability is advertised once the driver reports it, so that
+     * airportd/Internet Sharing will exercise the SoftAP call path. */
+    if (caps & IEEE80211_C_HOSTAP)
+        cd->capabilities[0] |= 1 << APPLE80211_CAP_HOSTAP;
+#endif
     return kIOReturnSuccess;
 }
 
