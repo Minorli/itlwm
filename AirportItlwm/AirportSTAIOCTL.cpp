@@ -1344,7 +1344,13 @@ setSCAN_REQ(OSObject *object,
 #endif
     if (fScanResultWrapping)
         return 22;
-    if (ic->ic_state <= IEEE80211_S_INIT)
+    // Let userspace scan requests through at S_INIT too: the auto-join
+    // path scans before associating, and the previous gate made every
+    // pre-association request fail with EINVAL (observed on G83 at boot:
+    // four channel-scoped auto-join scans rejected in 40 ms). The request
+    // only arms the fake-completion timer; results come from the node
+    // cache that the HAL fills during its own discovery.
+    if (ic == nullptr)
         return 22;
     if (sd->scan_type == APPLE80211_SCAN_TYPE_FAST || sd->scan_type == APPLE80211_SCAN_TYPE_PASSIVE) {
         if (scanSource) {
@@ -1382,7 +1388,13 @@ setSCAN_REQ_MULTIPLE(OSObject *object, struct apple80211_scan_multiple_data *sd)
 #endif
     if (fScanResultWrapping)
         return 22;
-    if (ic->ic_state <= IEEE80211_S_INIT)
+    // Let userspace scan requests through at S_INIT too: the auto-join
+    // path scans before associating, and the previous gate made every
+    // pre-association request fail with EINVAL (observed on G83 at boot:
+    // four channel-scoped auto-join scans rejected in 40 ms). The request
+    // only arms the fake-completion timer; results come from the node
+    // cache that the HAL fills during its own discovery.
+    if (ic == nullptr)
         return 22;
     ieee80211_begin_cache_bgscan(&ic->ic_ac.ac_if);
     if (scanSource) {
